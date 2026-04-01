@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  flix-mcp:
+    build: .
+    container_name: flix-mcp-server
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+      - "5007:5007/udp"
+    volumes:
+      - ./downloads:/app/downloads
+      - ./.env:/app/.env:ro
+    environment:
+      - NODE_ENV=production
+    networks:
+      - flix-network
+
+networks:
+  flix-network:
+    driver: bridge
