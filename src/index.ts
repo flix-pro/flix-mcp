@@ -8,6 +8,12 @@ import path from 'path';
 import { FlixMCPServer } from './mcp/index.js';
 import type { ServerConfig } from './types/index.js';
 
+// MCP 使用 stdin/stdout 通信 JSON-RPC，所有日志必须走 stderr
+const origLog = console.log;
+const origInfo = console.info;
+console.log = (...args: any[]) => console.error(...args);
+console.info = (...args: any[]) => console.error(...args);
+
 async function main() {
   // 加载配置
   const config = await loadConfig();
@@ -35,15 +41,16 @@ async function main() {
 async function loadConfig(): Promise<ServerConfig> {
   // 默认配置
   const defaultConfig: ServerConfig = {
-    port: 8765,
+    port: 8891,
     deviceName: 'Flix MCP Server',
     deviceId: uuidv4(),
     maxFileSize: 10 * 1024 * 1024 * 1024, // 10GB
     autoReceive: false,
     downloadDir: './downloads',
     requirePairing: false,
-    multicastAddress: '224.0.0.1',
-    multicastPort: 5007,
+    multicastAddress: '224.0.0.168',
+    multicastPort: 8891,
+    scanPorts: [8891], // Flix 默认端口
   };
 
   // 尝试加载 .env 文件
@@ -86,6 +93,10 @@ async function loadConfig(): Promise<ServerConfig> {
           break;
         case 'MULTICAST_PORT':
           defaultConfig.multicastPort = parseInt(value.trim());
+          break;
+        case 'SCAN_PORTS':
+          // 支持逗号分隔的端口列表，如 "8765,8891"
+          defaultConfig.scanPorts = value.trim().split(',').map(p => parseInt(p.trim()));
           break;
       }
     }

@@ -47,7 +47,8 @@ export class FlixMCPServer {
       config.deviceName,
       config.port,
       config.multicastAddress,
-      config.multicastPort
+      config.multicastPort,
+      config.scanPorts || [8891]
     );
 
     this.httpServer = new HTTPServer(config);

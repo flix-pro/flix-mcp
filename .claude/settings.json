@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//Users/eava/Documents/flutter/flix/lib/network/discover/**)",
+      "Read(//Users/eava/Documents/flutter/flix/lib/network/protocol/**)",
+      "Read(//Users/eava/Documents/flutter/flix/lib/network/**)",
+      "Read(//Users/eava/Documents/flutter/flix/lib/**)",
+      "Bash(npx tsc:*)",
+      "Bash(npm run:*)"
+    ]
+  }
+}

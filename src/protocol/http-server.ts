@@ -70,27 +70,34 @@ export class HTTPServer {
       res.json({ status: 'ok', deviceId: this.deviceId, deviceName: this.deviceName });
     });
 
-    // 设备握手
+    // 设备握手 - 兼容 Flix 协议
+    // Flix 发送 Ping{deviceModal} ，期望返回 DeviceModal JSON
     this.app.post('/ping_v2', async (req: Request, res: Response) => {
       try {
-        const { deviceId, deviceName, timestamp } = req.body;
+        // Flix 格式: { deviceModal: { alias, fingerprint, ... } }
+        const pingData = req.body;
+        const deviceModal = pingData.deviceModal || pingData;
+
+        const senderId = deviceModal.fingerprint || deviceModal.deviceId || '';
+        const senderName = deviceModal.alias || deviceModal.deviceName || '';
 
         if (this.handlers?.onPing) {
-          const accepted = await this.handlers.onPing(deviceId, deviceName);
-          res.json({
-            deviceId: this.deviceId,
-            deviceName: this.deviceName,
-            accepted,
-            timestamp: Date.now(),
-          });
-        } else {
-          res.json({
-            deviceId: this.deviceId,
-            deviceName: this.deviceName,
-            accepted: true,
-            timestamp: Date.now(),
-          });
+          const accepted = await this.handlers.onPing(senderId, senderName);
+          if (!accepted) {
+            res.status(403).json({ error: 'rejected' });
+            return;
+          }
         }
+
+        // 返回 Flix DeviceModal 格式
+        res.json({
+          alias: this.deviceName,
+          deviceModel: this.detectOS(),
+          deviceType: 'desktop',
+          fingerprint: this.deviceId,
+          port: this.port,
+          version: 1,
+        });
       } catch (error) {
         res.status(500).json({ error: (error as Error).message });
       }
@@ -225,6 +232,17 @@ export class HTTPServer {
         resolve();
       }
     });
+  }
+
+  /**
+   * 检测操作系统
+   */
+  private detectOS(): string {
+    const platform = process.platform;
+    if (platform === 'win32') return 'windows';
+    if (platform === 'darwin') return 'macos';
+    if (platform === 'linux') return 'linux';
+    return 'unknown';
   }
 
   /**

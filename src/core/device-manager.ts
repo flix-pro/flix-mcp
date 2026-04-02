@@ -87,10 +87,10 @@ export class DeviceManager {
       throw new Error(`Device ${deviceId} is blocked`);
     }
 
-    // 尝试握手
-    const accepted = await this.httpClient.ping(device, this.myDeviceId, this.myDeviceName);
+    // 尝试握手 (ping 返回 Device | null)
+    const result = await this.httpClient.ping(device, this.myDeviceId, this.myDeviceName);
 
-    if (accepted) {
+    if (result) {
       this.pairedDevices.add(deviceId);
       device.paired = true;
       this.devices.set(deviceId, device);

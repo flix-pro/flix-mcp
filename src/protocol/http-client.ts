@@ -18,22 +18,61 @@ export class HTTPClient {
   }
 
   /**
-   * 发送设备握手
+   * 发送设备握手 (Flix Ping V2 协议)
+   * 发送 Ping{deviceModal}，期望返回 DeviceModal
    */
-  async ping(device: Device, myDeviceId: string, myDeviceName: string): Promise<boolean> {
+  async ping(device: Device, myDeviceId: string, myDeviceName: string): Promise<Device | null> {
     try {
       const url = `http://${device.ip}:${device.port}/ping_v2`;
+      const os = process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
       const response = await this.client.post(url, {
-        deviceId: myDeviceId,
-        deviceName: myDeviceName,
-        timestamp: Date.now(),
-      });
+        deviceModal: {
+          alias: myDeviceName,
+          deviceModel: os,
+          deviceType: 'desktop',
+          fingerprint: myDeviceId,
+          port: device.port,
+          version: 1,
+        },
+      }, { timeout: 200 });
 
-      return response.data.accepted === true;
+      // Flix 返回 DeviceModal JSON
+      const dm = response.data;
+      if (dm && dm.fingerprint) {
+        return {
+          id: dm.fingerprint,
+          name: dm.alias || 'Unknown',
+          type: this.mapDeviceType(dm.deviceType),
+          os: this.mapDeviceModel(dm.deviceModel),
+          ip: device.ip,
+          port: dm.port || device.port,
+          lastSeen: Date.now(),
+          paired: false,
+          online: true,
+        };
+      }
+      return null;
     } catch (error) {
-      console.error(`Ping device ${device.id} failed:`, error);
-      return false;
+      return null;
     }
+  }
+
+  private mapDeviceType(type: string): 'mobile' | 'desktop' | 'web' | 'unknown' {
+    const map: Record<string, 'mobile' | 'desktop' | 'web' | 'unknown'> = {
+      mobile: 'mobile', pad: 'mobile', desktop: 'desktop', web: 'web', headless: 'desktop', server: 'desktop',
+    };
+    return map[type?.toLowerCase()] || 'unknown';
+  }
+
+  private mapDeviceModel(model: string): 'android' | 'ios' | 'windows' | 'macos' | 'linux' | 'unknown' {
+    if (!model) return 'unknown';
+    const m = model.toLowerCase();
+    if (m.includes('android')) return 'android';
+    if (m.includes('ios') || m.includes('iphone') || m.includes('ipad')) return 'ios';
+    if (m.includes('windows')) return 'windows';
+    if (m.includes('macos') || m.includes('mac')) return 'macos';
+    if (m.includes('linux')) return 'linux';
+    return 'unknown';
   }
 
   /**
@@ -149,5 +188,35 @@ export class HTTPClient {
     } catch (error) {
       return false;
     }
+  }
+
+  /**
+   * 通过 TCP ping (ping_v2) 探测设备端口
+   * 与 Flix 的 PingV2Processor.pingV2 行为一致，超时 200ms
+   */
+  async probePorts(ip: string, ports: number[], myDeviceId?: string, myDeviceName?: string): Promise<number | null> {
+    const os = process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
+    for (const port of ports) {
+      try {
+        const url = `http://${ip}:${port}/ping_v2`;
+        const response = await this.client.post(url, {
+          deviceModal: {
+            alias: myDeviceName || 'Flix MCP',
+            deviceModel: os,
+            deviceType: 'desktop',
+            fingerprint: myDeviceId || 'probe',
+            port: port,
+            version: 1,
+          },
+        }, { timeout: 200 });
+        if (response.status === 200 && response.data?.fingerprint) {
+          console.log(`[HTTP Client] Port ${port} is active for ${ip}`);
+          return port;
+        }
+      } catch (error) {
+        // 继续尝试下一个端口
+      }
+    }
+    return null;
   }
 }

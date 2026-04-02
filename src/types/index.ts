@@ -212,6 +212,8 @@ export interface ServerConfig {
   multicastAddress: string;
   /** UDP 组播端口 */
   multicastPort: number;
+  /** 扫描设备时要尝试的 HTTP 端口列表 */
+  scanPorts?: number[];
 }
 
 // ==================== MCP 相关 ====================

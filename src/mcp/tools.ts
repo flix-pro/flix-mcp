@@ -309,11 +309,16 @@ export class FlixMCPTools {
     try {
       const timeout = (args.timeout as number) || 10;
 
-      // 广播一次
+      // 同时进行组播发现和端口扫描（类似 Flix 的双重发现机制）
       this.discovery.broadcastOnce();
 
-      // 等待响应
-      await new Promise((resolve) => setTimeout(resolve, timeout * 1000));
+      // 并行：等待组播响应 + 端口扫描
+      await Promise.all([
+        new Promise((resolve) => setTimeout(resolve, timeout * 1000)),
+        this.discovery.portScan().catch((err: Error) => {
+          console.error('[Discover] Port scan error:', err);
+        }),
+      ]);
 
       const devices = this.deviceManager.getOnlineDevices();
 
